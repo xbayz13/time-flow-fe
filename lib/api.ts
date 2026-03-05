@@ -24,6 +24,14 @@ export class ApiError extends Error {
   get retryAfterSeconds() {
     return this.body?.retryAfter;
   }
+
+  get isAIAccessDenied() {
+    return this.body?.code === "AI_ACCESS_DENIED";
+  }
+
+  get expiresAt() {
+    return this.body?.expiresAt;
+  }
 }
 
 async function fetchAPI<T>(
@@ -67,7 +75,7 @@ export const api = {
   },
   user: {
     profile: (token?: string) =>
-      fetchAPI<{ id: string; email: string; bufferMinutes: number; timezone: string; sleepStart: string }>(
+      fetchAPI<import("./types").UserProfile>(
         "/user/profile",
         token ? { headers: { Authorization: `Bearer ${token}` } } : {}
       ),

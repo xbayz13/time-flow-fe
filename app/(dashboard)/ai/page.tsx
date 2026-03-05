@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Sparkles, Send, Check, Loader2 } from "lucide-react";
+import { Sparkles, Send, Check, Loader2, AlertCircle } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { format } from "date-fns";
 import type { AIProposal, AIActivity } from "@/lib/types";
 
@@ -15,8 +16,22 @@ const EXAMPLES = [
   "Istirahat 30 menit setelah meeting",
 ];
 
+function hasAIAccess(user: { aiAccessEnabled?: boolean; aiAccessExpiresAt?: string | null } | null): boolean {
+  if (!user) return false;
+  if (user.aiAccessEnabled === false) return false;
+  if (user.aiAccessExpiresAt) {
+    try {
+      return new Date(user.aiAccessExpiresAt) > new Date();
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 export default function AIPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [prompt, setPrompt] = useState("");
   const [date, setDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [loading, setLoading] = useState(false);
@@ -34,11 +49,15 @@ export default function AIPage() {
       const res = await api.ai.prompt({ prompt: prompt.trim(), date });
       setProposal(res);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "AI gagal memproses";
-      const extra = err instanceof ApiError && err.retryAfterSeconds
-        ? ` Coba lagi dalam ${err.retryAfterSeconds} detik.`
-        : "";
-      setError(msg + extra);
+      let msg = err instanceof Error ? err.message : "AI gagal memproses";
+      if (err instanceof ApiError) {
+        if (err.isAIAccessDenied && err.body?.message) {
+          msg = err.body.message;
+        } else if (err.retryAfterSeconds) {
+          msg += ` Coba lagi dalam ${err.retryAfterSeconds} detik.`;
+        }
+      }
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -52,11 +71,15 @@ export default function AIPage() {
       const res = await api.ai.optimize(date);
       setProposal(res);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Optimasi gagal";
-      const extra = err instanceof ApiError && err.retryAfterSeconds
-        ? ` Coba lagi dalam ${err.retryAfterSeconds} detik.`
-        : "";
-      setError(msg + extra);
+      let msg = err instanceof Error ? err.message : "Optimasi gagal";
+      if (err instanceof ApiError) {
+        if (err.isAIAccessDenied && err.body?.message) {
+          msg = err.body.message;
+        } else if (err.retryAfterSeconds) {
+          msg += ` Coba lagi dalam ${err.retryAfterSeconds} detik.`;
+        }
+      }
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -81,15 +104,36 @@ export default function AIPage() {
       toast.success(res.message ?? "Jadwal berhasil disimpan");
       router.push(`/?date=${date}&success=1`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Konfirmasi gagal");
-      toast.error("Gagal menyimpan jadwal");
+      const msg = err instanceof ApiError && err.isAIAccessDenied && err.body?.message
+        ? err.body.message
+        : err instanceof Error ? err.message : "Konfirmasi gagal";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setConfirming(false);
     }
   };
 
+  const noAccess = !hasAIAccess(user);
+
   return (
     <div className="p-8 max-w-3xl mx-auto">
+      {noAccess && (
+        <div className="mb-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 flex-shrink-0 text-amber-400 mt-0.5" />
+          <div>
+            <p className="font-medium text-amber-200">Akses AI tidak tersedia</p>
+            <p className="text-sm text-amber-200/80 mt-1">
+              {user?.aiAccessEnabled === false
+                ? "Akses AI dinonaktifkan untuk akun Anda. Hubungi admin untuk mengaktifkan."
+                : user?.aiAccessExpiresAt
+                  ? `Subscription AI Anda telah kedaluwarsa (${format(new Date(user.aiAccessExpiresAt), "d MMM yyyy")}). Perpanjang untuk melanjutkan akses.`
+                  : "Anda tidak memiliki akses ke fitur AI."}
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-zinc-50 flex items-center gap-3">
           <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
@@ -137,7 +181,7 @@ export default function AIPage() {
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            disabled={loading || !prompt.trim()}
+            disabled={loading || !prompt.trim() || noAccess}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-zinc-900 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? (
@@ -150,7 +194,7 @@ export default function AIPage() {
           <button
             type="button"
             onClick={handleOptimize}
-            disabled={loading}
+            disabled={loading || noAccess}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-medium transition-colors disabled:opacity-50"
           >
             <Sparkles className="w-5 h-5" />
@@ -220,7 +264,7 @@ export default function AIPage() {
             </button>
             <button
               onClick={handleConfirm}
-              disabled={confirming}
+              disabled={confirming || noAccess}
               className="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-zinc-900 font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {confirming ? (

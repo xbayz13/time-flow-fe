@@ -1,13 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Settings, Save, Loader2 } from "lucide-react";
+import { Settings, Save, Loader2, Sparkles, CheckCircle, XCircle, Clock } from "lucide-react";
 import { api } from "@/lib/api";
+import { format } from "date-fns";
+import { id } from "date-fns/locale";
+import type { UserProfile } from "@/lib/types";
 
 export default function SettingsPage() {
   const [bufferMinutes, setBufferMinutes] = useState(15);
   const [timezone, setTimezone] = useState("Asia/Jakarta");
   const [sleepStart, setSleepStart] = useState("22:00");
+  const [aiAccess, setAiAccess] = useState<Pick<UserProfile, "aiAccessEnabled" | "aiAccessExpiresAt" | "aiAccessPermanent"> | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [saved, setSaved] = useState(false);
@@ -21,6 +25,11 @@ export default function SettingsPage() {
         setBufferMinutes(p.bufferMinutes);
         setTimezone(p.timezone);
         setSleepStart(p.sleepStart);
+        setAiAccess({
+          aiAccessEnabled: p.aiAccessEnabled,
+          aiAccessExpiresAt: p.aiAccessExpiresAt,
+          aiAccessPermanent: p.aiAccessPermanent,
+        });
       })
       .catch(() => setError("Gagal memuat pengaturan"))
       .finally(() => setFetching(false));
@@ -116,6 +125,55 @@ export default function SettingsPage() {
             className="w-full max-w-[200px] px-4 py-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-zinc-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
           />
         </div>
+
+        {aiAccess && (
+          <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
+            <div className="flex items-center gap-2 mb-3">
+              <Sparkles className="w-5 h-5 text-cyan-400" />
+              <h3 className="font-medium text-zinc-200">Status Akses AI</h3>
+            </div>
+            <div className="space-y-2 text-sm">
+              {aiAccess.aiAccessEnabled === false ? (
+                <div className="flex items-center gap-2 text-amber-400">
+                  <XCircle className="w-4 h-4" />
+                  <span>Akses AI dinonaktifkan. Hubungi admin untuk mengaktifkan.</span>
+                </div>
+              ) : aiAccess.aiAccessPermanent ? (
+                <div className="flex items-center gap-2 text-emerald-400">
+                  <CheckCircle className="w-4 h-4" />
+                  <span>Akses permanen</span>
+                </div>
+              ) : aiAccess.aiAccessExpiresAt ? (
+                (() => {
+                  const expiresAt = new Date(aiAccess.aiAccessExpiresAt);
+                  const isExpired = expiresAt < new Date();
+                  return (
+                    <div className={`flex items-center gap-2 ${isExpired ? "text-amber-400" : ""}`}>
+                      <Clock className="w-4 h-4" />
+                      <span>
+                        {isExpired
+                          ? `Subscription kedaluwarsa pada ${format(expiresAt, "d MMMM yyyy", { locale: id })}. Perpanjang untuk melanjutkan akses.`
+                          : (
+                            <>
+                              Berlangganan hingga{" "}
+                              <span className="font-medium text-zinc-100">
+                                {format(expiresAt, "d MMMM yyyy", { locale: id })}
+                              </span>
+                            </>
+                          )}
+                      </span>
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="flex items-center gap-2 text-emerald-400">
+                  <CheckCircle className="w-4 h-4" />
+                  <span>Akses AI aktif</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         <button
           type="submit"

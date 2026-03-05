@@ -19,6 +19,12 @@ export interface UserProfile {
   bufferMinutes: number;
   timezone: string;
   sleepStart: string;
+  /** Status akses AI */
+  aiAccessEnabled?: boolean;
+  /** ISO timestamp batas subscription, null = permanen */
+  aiAccessExpiresAt?: string | null;
+  /** true jika akses permanen (enabled + no expiry) */
+  aiAccessPermanent?: boolean;
 }
 
 export interface AuthResponse {
@@ -66,7 +72,8 @@ export type ApiErrorCode =
   | "VALIDATION_ERROR"
   | "RATE_LIMITED"
   | "SERVER_ERROR"
-  | "BAD_REQUEST";
+  | "BAD_REQUEST"
+  | "AI_ACCESS_DENIED";
 
 export interface ApiErrorBody {
   error: string;
@@ -78,6 +85,8 @@ export interface ApiErrorBody {
   conflicts?: ConflictInfo[];
   alternativeSlots?: AlternativeSlot[];
   retryAfter?: number;
+  /** untuk AI_ACCESS_DENIED saat subscription kedaluwarsa */
+  expiresAt?: string;
 }
 
 

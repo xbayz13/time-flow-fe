@@ -61,6 +61,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         bufferMinutes: 15,
         timezone: "Asia/Jakarta",
         sleepStart: "22:00",
+        aiAccessEnabled: true,
+        aiAccessExpiresAt: null,
+        aiAccessPermanent: true,
       });
     }
   };
@@ -83,6 +86,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         bufferMinutes: options?.bufferMinutes ?? 15,
         timezone: options?.timezone ?? "Asia/Jakarta",
         sleepStart: "22:00",
+        aiAccessEnabled: true,
+        aiAccessExpiresAt: null,
+        aiAccessPermanent: true,
       });
     }
   };
